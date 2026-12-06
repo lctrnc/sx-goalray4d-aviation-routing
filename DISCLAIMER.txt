@@ -1,0 +1,30 @@
+================================================================================
+TECHNICAL & SCIENTIFIC DISCLAIMER — SX-GoalRay4D & SX-SphereTrace3D (v1.0)
+================================================================================
+Author:  Andrés Sebastián Pirolo (ORCID: 0009-0004-3899-1222)
+Contact: lctrnc1@gmail.com / andrespirolo@gmail.com
+Date:    November 25, 2026
+Concept DOI: https://doi.org/10.5281/zenodo.24567149
+License: Software under PolyForm Noncommercial License 1.0.0 (LICENSE.txt)
+         Manuscript text under CC BY-NC-ND 4.0
+
+1. EXPERIMENTAL SCOPE & HARDWARE DEPENDENCE
+All empirical timings in this release were measured single-threaded on an Intel
+Xeon CPU @ 2.20 GHz (Broadwell-EP, Family 6 Model 79, g++ 13.3.0 -O3 -std=c++17)
+across five official Moving AI Lab 3D Warframe voxel maps (Simple, Complex, DB1,
+DA1, BC1) filtered strictly to non-trivial obstructed queries with a 5,000 ms
+per-query timeout cap. Absolute latencies and speedup ratios will vary across
+CPU microarchitectures, compilers, and 3D map topologies.
+
+2. SAFETY & ROBOTICS DEPLOYMENT NOTICE
+SX-GoalRay4D and SX-SphereTrace3D are research algorithms provided "AS IS"
+without warranty of any kind. Before deploying any voxel path planner on real
+physical aerial vehicles (UAVs), autonomous underwater vehicles, or industrial
+robots, users must enforce vehicle-specific kinematic constraints, dynamic
+obstacle avoidance, and certified physical clearance margins.
+
+3. LICENSING BOUNDARY
+The PolyForm Noncommercial License 1.0.0 applies strictly to the released C++17
+source code, notebooks, and software artifacts in this archive. Commercial use
+requires a separate license agreement with the author (lctrnc1@gmail.com).
+================================================================================
