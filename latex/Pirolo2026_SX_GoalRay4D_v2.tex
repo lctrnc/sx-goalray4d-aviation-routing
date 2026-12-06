@@ -1,0 +1,549 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{caption}
+\usepackage{hyperref}
+
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{slate}{HTML}{4A5568}
+\definecolor{rulegray}{HTML}{CBD5E0}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=navy,
+  citecolor=navy,
+  urlcolor=navy,
+  pdftitle={Anisotropic Sparse Sub-Lattice Gating for Real-Time 4D Space-Time Storm-Avoidance Routing in Civil Aviation},
+  pdfauthor={Andres Sebastian Pirolo}
+}
+
+\captionsetup{font=small,labelfont={bf,color=navy},skip=8pt}
+
+\newtheoremstyle{airystyle}
+  {12pt}{12pt}{\itshape}{}{\bfseries\color{navy}}{.}{0.6em}{}
+\theoremstyle{airystyle}
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\linespread{1.15}
+\setlength{\parskip}{0.7em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.8em}
+\setlength{\abovedisplayskip}{11pt}
+\setlength{\belowdisplayskip}{11pt}
+
+\begin{document}
+
+% ==================== STANDALONE TITLE PAGE (PAGE 1 ONLY) ====================
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{3.0cm}
+
+  {\color{navy}\rule{\linewidth}{1.6pt}}
+  \vspace{1.4cm}
+
+  \begin{center}
+    {\LARGE\bfseries\color{navy} Anisotropic Sparse Sub-Lattice Gating for Real-Time\\[0.35em] 4D Space-Time Storm-Avoidance Routing in Civil Aviation}\\[1.2em]
+    {\large\color{slate} Interval-Free Any-Angle Trajectory Planning and Prioritized\\[0.2em] Multi-Aircraft Deconfliction on Dynamic Volumetric Airspace}
+  \end{center}
+
+  \vspace{1.8cm}
+  \begin{center}
+    {\large\bfseries Andr\'es Sebasti\'an Pirolo\textsuperscript{*}}\\[0.6em]
+    {\normalsize Independent Researcher, Buenos Aires, Argentina}\\[0.35em]
+    {\small ORCID: \href{https://orcid.org/0009-0004-3899-1222}{\texttt{0009-0004-3899-1222}}}\\[0.45em]
+    {\small \textsuperscript{*}Corresponding author: \texttt{lctrnc1@gmail.com} / \texttt{andrespirolo@gmail.com}}
+  \end{center}
+
+  \vspace{2.2cm}
+  \begin{center}
+    {\normalsize November 26, 2026 \quad$\cdot$\quad Version 2.0}\\[0.4em]
+    {\small Audited Civil Aviation 4D Benchmark Release (Synthetic \& Real NOAA NEXRAD Events)}\\[0.6em]
+    {\small Concept DOI: \href{https://doi.org/10.5281/zenodo.24567149}{\texttt{10.5281/zenodo.24567149}}}
+  \end{center}
+
+  \vfill
+  {\color{navy}\rule{\linewidth}{1.0pt}}
+\end{titlepage}
+
+\setcounter{page}{2}
+
+% ==================== PAGE 2: ABSTRACT & KEYWORDS ====================
+\section*{Abstract}
+
+Safe real-time trajectory replanning through evolving severe convective weather and icing hazards is a foundational requirement for modern civil aviation and Air Traffic Management. Conventional four-dimensional space-time graph search expands prohibitively large frontiers when moving storm fronts occlude regional corridors, whereas safe-interval planners require precomputing and rebuilding auxiliary temporal structures whenever radar observations update or additional aircraft enter a shared sector, while frequently producing elongated grid-quantized detours. We introduce SX-GoalRay4D, an interval-free, zero-distance-field any-angle space-time planner designed for fixed-wing aircraft kinematics without hovering. Rather than testing long-range visibility at every expanded state, the algorithm triggers a single goal-directed four-dimensional space-time ray exclusively when the frontier intersects an anisotropic sparse bitwise sub-lattice that samples space more finely than time, injecting either a direct collision-free leg to the destination waypoint or an adaptive long-range macro-edge across clear airspace. Evaluated on unbiased obstructed flight routes across synthetic moving squall lines and two real convective storm outbreaks derived from archival weather radar mosaics under an independent continuous collision auditor, SX-GoalRay4D consistently outperforms canonical any-angle safe-interval search in both latency and flight distance while surpassing standard safe-interval planning in typical query latency, trajectory brevity, and prioritized multi-aircraft deconfliction. Controlled six-gate ablations uncover a sharp convex latency profile across sub-lattice densities, establishing anisotropic four-dimensional sub-lattice gating as a deterministic, single-core-viable principle for real-time aviation storm avoidance.
+
+\vspace{0.5em}
+\noindent{\small\textbf{\color{navy}Keywords:} 4D Trajectory Planning, Civil Aviation, Air Traffic Management, Convective Weather Avoidance, Space-Time Pathfinding, Sparse Sub-Lattice Gating, Safe Interval Path Planning, Any-Angle Search, Multi-Aircraft Deconfliction, NOAA NEXRAD.}
+
+\vspace{0.8em}
+{\color{rulegray}\rule{\linewidth}{0.6pt}}
+\vspace{0.5em}
+
+% ==================== SECTION 1: NATURE-STYLE FUNNEL INTRO ====================
+\section{Introduction}
+
+Commercial and general aviation aircraft routinely traverse regional airspace disrupted by fast-moving convective squall lines, severe turbulence, and hazardous icing bands. When severe weather evolves rapidly across multiple flight levels, air traffic controllers and flight management systems must compute safe four-dimensional trajectories---specifying position and time together---under tight operational latency budgets to preserve both passenger safety and fuel efficiency.
+
+In heuristic path planning over dynamic environments, explicit four-dimensional space-time $A^*$~\cite{hart1968} guarantees grid-optimal detours without preprocessing, yet suffers from severe combinatorial frontier growth across four dimensions. Safe Interval Path Planning (SIPP)~\cite{phillips2011} mitigates this temporal explosion by compressing consecutive collision-free timesteps at each spatial cell into safe intervals, establishing the canonical baseline for known dynamic obstacles. To eliminate discrete angular quantization, Any-Angle SIPP (AA-SIPP)~\cite{yakovlev2017} incorporates parent line-of-sight shortcutting inside interval search, while continuous Air Traffic Management (ATM) frameworks commonly formulate multi-cell storm avoidance through nonlinear optimal control or waypoint-graph optimization~\cite{faa_swap,nas_tbo}.
+
+Despite these advances, an acute systems trade-off persists when severe weather radar updates continuously or when multiple aircraft must be deconflicted sequentially within a congested sector. Canonical SIPP requires precomputing and storing a global interval table that must be rebuilt or patched whenever dynamic storm cells move or preceding flights reserve separation tubes; furthermore, optimizing earliest arrival time over discrete lattices induces substantial spatial zigzagging. Conversely, AA-SIPP incurs heavy four-dimensional visibility overhead at every expanded state, while naive four-dimensional Lazy Theta*~\cite{nash2010} expands drastically larger open lists when time prevents state merging.
+
+Here we show that gating a single goal-directed four-dimensional space-time ray onto an anisotropic sparse bitwise sub-lattice resolves this trade-off. Building on our three-dimensional sparse lattice-gating framework~\cite{pirolo2026_3d}, we formulate \textbf{SX-GoalRay4D} for fixed-wing aircraft kinematics without hovering, evaluating a constant-time bitwise predicate that samples spatial coordinates twice as densely as time. Because the planner requires zero four-dimensional distance fields and zero safe-interval tables, live radar updates, onboard LiDAR clear-air turbulence detections~\cite{jaxa_lidar,vrancken2016}, and pairwise multi-aircraft separation reservations take effect immediately in constant time.
+
+Evaluated on unbiased obstructed flight routes across a moving squall line and two archival NOAA NEXRAD severe convective outbreaks under an independent continuous collision auditor, SX-GoalRay4D dominates AA-SIPP across every tested scenario in latency and flight distance, achieves shorter continuous trajectories and lower median latency than canonical SIPP, and accelerates prioritized multi-aircraft deconfliction across all scenarios while executing deterministically on a single CPU core. Figure~\ref{fig:mechanism4d} illustrates the four-dimensional gating mechanism.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.93\linewidth]{fig1_sx_goalray4d_mechanism.jpg}
+  \caption{Conceptual illustration of \textbf{SX-GoalRay4D} inside a volumetric civil aviation airspace corridor. As a convective storm front drifts across time $t$, local fixed-wing transitions navigate around the storm boundary with zero ray-casting overhead; exclusively when the frontier intersects sparse red sub-lattice trigger nodes, a single space-time ray checks continuous clearance through the moving gap directly toward the destination waypoint.}
+  \label{fig:mechanism4d}
+\end{figure}
+
+% ==================== SECTION 2: MATHEMATICAL FORMULATION ====================
+\section{Mathematical Formulation and Theoretical Guarantees}
+
+\subsection{Fixed-Wing 4D Space-Time Airspace Graph}
+
+Let a regional four-dimensional airspace corridor be discretized into spatial grid coordinates and discrete time steps:
+
+\begin{equation*}
+  \mathcal{G}_4 = (V_4, E_4, \mathcal{O}_4), \qquad
+  V_4 = V_{\mathrm{xyz}} \times \{0, \dots, T-1\},
+\end{equation*}
+
+where the sentinel-padded spatial domain $V_{\mathrm{xyz}} = \{0,\dots,W+1\}\times\{0,\dots,H+1\}\times\{0,\dots,D+1\}$ encloses the active airspace $[1,W]\times[1,H]\times[1,D]$ inside a closed one-voxel outer boundary shell $\mathcal{B} \subseteq \mathcal{O}_4(t)$ at every time slice $t \in \{0,\dots,T-1\}$. The dynamic obstacle set $\mathcal{O}_4(t)$ represents the union of convective storm cells and any reserved multi-aircraft separation volumes at step $t$.
+
+Unlike rotary-wing drones, fixed-wing commercial aircraft cannot hover in place. Therefore, every local space-time transition advances time strictly forward by one tick while maintaining non-zero horizontal motion:
+
+\begin{equation*}
+  \mathcal{D}_{\mathrm{fw}} = \bigl\{(\delta_x, \delta_y, \delta_z) \in \{-1, 0, 1\}^3 : (\delta_x, \delta_y) \neq (0, 0)\bigr\}, \qquad |\mathcal{D}_{\mathrm{fw}}| = 24.
+\end{equation*}
+
+To prevent head-on storm tunneling when a storm front drifts opposite to the aircraft heading between consecutive ticks, a local step $(u, t) \to (u + \delta, t + 1)$ is valid if and only if the strict no-corner-cutting predicate holds simultaneously on both time slices $t$ and $t+1$:
+
+\begin{equation}
+  \mathrm{StrictStep4D}(u, \delta, t, t+1) \iff
+  \mathrm{StrictSlice}(u, \delta, t) \;\land\; \mathrm{StrictSlice}(u, \delta, t+1),
+  \label{eq:strict4d}
+\end{equation}
+
+where $\mathrm{StrictSlice}(u, \delta, \tau)$ requires the origin cell $u$, the destination cell $u+\delta$, and every intermediate cardinal and face-adjacent voxel inside the unit sub-cube spanned by $u$ and $u+\delta$ to lie outside $\mathcal{O}_4(\tau)$.
+
+\subsection{Anisotropic 4D Sparse Sub-Lattice Gating}
+
+In four dimensions, isotropic power-of-two coordinate gating scales quartically as $S^{-4}$, creating a wide density gap between $S=2$ ($1/16 = 6.25\%$) and $S=4$ ($1/256 = 0.39\%$). Because synoptic storm fronts drift smoothly across consecutive time ticks while narrow spatial gaps require rapid lateral capture, we introduce an \emph{anisotropic} four-dimensional bitwise sub-lattice gate with spatial stride $S_{\mathrm{xyz}}$ and temporal stride $S_t$.
+
+\begin{definition}[Anisotropic 4D Bitwise Sub-Lattice Gate]
+For power-of-two spatial stride $S_{\mathrm{xyz}} = 2^{k_s}$ (mask $m_s = S_{\mathrm{xyz}} - 1$) and temporal stride $S_t = 2^{k_t}$ (mask $m_t = S_t - 1$), define the anisotropic 4D sub-lattice:
+
+\begin{equation*}
+  \mathcal{L}_{S_{\mathrm{xyz}}, S_t} = \bigl\{(x, y, z, t) \in V_4 : x \equiv y \equiv z \equiv 0 \pmod{S_{\mathrm{xyz}}} \;\land\; t \equiv 0 \pmod{S_t}\bigr\}.
+\end{equation*}
+
+At popped state $u = (x_u, y_u, z_u, t_u)$, the trigger predicate is evaluated in $O(1)$ bitwise logic as:
+
+\begin{equation}
+  \mathrm{Trigger}_{m_s, m_t}(u) \iff (u = s) \lor \Bigl(\bigl(((x_u \mid y_u \mid z_u)\;\&\;m_s) = 0\bigr) \;\land\; \bigl((t_u\;\&\;m_t) = 0\bigr)\Bigr).
+  \label{eq:gate4d}
+\end{equation}
+\end{definition}
+
+Under uniform frontier occupancy, the ray-firing fraction scales as $S_{\mathrm{xyz}}^{-3} S_t^{-1}$. Setting $S_{\mathrm{xyz}} = 2$ and $S_t = 4$ ($2\times2\times2\times4$, density $1/32 = 3.125\%$) halves ray-casting overhead relative to isotropic $2^4$ ($1/16$) while preserving the identical two-voxel spatial responsiveness around storm corners and corridor gaps.
+
+Whenever~\eqref{eq:gate4d} triggers at $u = (x_u, y_u, z_u, t_u)$, a single straight space-time ray is projected toward the destination waypoint $g = (x_g, y_g, z_g)$ with nominal arrival tick:
+
+\begin{equation}
+  t_{\mathrm{arr}} = t_u + \max\!\bigl(1,\; \lceil \|g - u_{\mathrm{xyz}}\|_2 \rceil\bigr).
+  \label{eq:tarr}
+\end{equation}
+
+The ray is verified across every tick $k \in \{1,\dots,t_{\mathrm{arr}}-t_u\}$ using both-slice strict occupancy checks and fractional sub-sampling on $\mathcal{O}_4(t_u + k - 1)$ and $\mathcal{O}_4(t_u + k)$. If clear to $g$, the direct macro-edge $(u, (g, t_{\mathrm{arr}}))$ of Euclidean spatial length $\|g - u_{\mathrm{xyz}}\|_2$ is relaxed and local 24-direction expansion is bypassed; otherwise, if the furthest verified free state $l = (x_l, y_l, z_l, t_l)$ satisfies $t_l - t_u \ge 4$ and $\|l_{\mathrm{xyz}} - u_{\mathrm{xyz}}\|_2 \ge 3$, the single adaptive macro-edge $(u, l)$ is injected.
+
+\begin{proposition}[Acyclicity, Admissibility, and Finite Termination]
+Let $\mathcal{G}_{4,\mathrm{aug}}$ be the space-time graph formed by augmenting $\mathcal{G}_4$ with verified collision-free Euclidean macro-edges $(u, v)$ satisfying
+
+\[
+  t_v > t_u \qquad\text{and}\qquad \|v_{\mathrm{xyz}} - u_{\mathrm{xyz}}\|_2 \ge 1.
+\]
+
+Then the following three properties hold:
+
+\begin{enumerate}
+  \item $\mathcal{G}_{4,\mathrm{aug}}$ is a finite directed acyclic graph (DAG).
+  \item The continuous three-dimensional Euclidean heuristic
+  \[
+    h(u, g) = \|g - u_{\mathrm{xyz}}\|_2
+  \]
+  is both admissible and consistent over $\mathcal{G}_{4,\mathrm{aug}}$.
+  \item SX-GoalRay4D terminates in finitely many heap pops and is complete with respect to $\mathcal{G}_4$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+\textbf{(1) Acyclicity.}
+
+Every local transition in $\mathcal{D}_{\mathrm{fw}}$ increments the discrete time coordinate strictly by one tick, and every injected macro-edge $(u, v)$ satisfies
+
+\[
+  t_v - t_u \ge 1.
+\]
+
+Because the time index increases strictly along every directed edge over the finite horizon
+
+\[
+  t \in \{0, 1, \dots, T - 1\},
+\]
+
+no directed cycle can exist in $\mathcal{G}_{4,\mathrm{aug}}$.
+
+\vspace{0.5em}
+\textbf{(2) Heuristic admissibility and consistency.}
+
+Every local edge and verified macro-edge $(u, v)$ in $\mathcal{G}_{4,\mathrm{aug}}$ is assigned its exact three-dimensional Euclidean spatial length
+
+\[
+  c(u, v) = \|v_{\mathrm{xyz}} - u_{\mathrm{xyz}}\|_2 \ge 1.
+\]
+
+Applying the Euclidean triangle inequality in $\mathbb{R}^3$ yields
+
+\[
+  \|g - u_{\mathrm{xyz}}\|_2 \le \|v_{\mathrm{xyz}} - u_{\mathrm{xyz}}\|_2 + \|g - v_{\mathrm{xyz}}\|_2.
+\]
+
+Substituting the definitions of $h$ and $c$ gives
+
+\[
+  h(u, g) \le c(u, v) + h(v, g),
+\]
+
+which proves both consistency and admissibility with respect to shortest spatial paths on $\mathcal{G}_{4,\mathrm{aug}}$.
+
+\vspace{0.5em}
+\textbf{(3) Finite termination and completeness.}
+
+Because the state domain $V_4$ is finite, all edge costs are bounded below by $1$, and a vertex $v$ is re-pushed into the priority queue only under strict cost improvement
+
+\[
+  g_{\mathrm{new}} < g[v] - \epsilon \qquad (\epsilon = 10^{-4}),
+\]
+
+each state can undergo at most finitely many relaxations before heap exhaustion.
+
+Finally, Algorithm~1 bypasses the 24-direction expansion at $u$ exclusively when the unobstructed goal ray directly relaxes and pushes $(g, t_{\mathrm{arr}})$ with finite cost
+
+\[
+  g_{\mathrm{new}} = g[u] + \|g - u_{\mathrm{xyz}}\|_2.
+\]
+
+On all other pops, every valid local transition in $\mathcal{G}_4$ is relaxed alongside any optional macro-edge, strictly preserving reachability whenever a collision-free flight trajectory exists within horizon $T$.
+\end{proof}
+
+\begin{proposition}[Both-Slice Head-On Storm Non-Tunneling]
+Suppose a moving storm cell shifts by at most one spatial voxel per discrete tick, i.e.,
+
+\[
+  \|\mathbf{v}_{\mathrm{storm}}\|_\infty \le 1.
+\]
+
+If a discrete space-time transition $(u, t) \to (v, t + 1)$ satisfies the both-slice condition
+
+\[
+  \mathrm{StrictStep4D}(u, v - u, t, t + 1)
+\]
+
+defined in~\eqref{eq:strict4d}, then no obstacle voxel can cross the aircraft's unit transition head-on without occupying either the $t$ or $t + 1$ slice along the spanned unit sub-cube.
+\end{proposition}
+
+\begin{proof}
+Let $o(\tau)$ denote the integer lattice position of any storm voxel at discrete time
+
+\[
+  \tau \in \{t, t + 1\}.
+\]
+
+Under the unit per-tick drift bound
+
+\[
+  \|o(t + 1) - o(t)\|_\infty \le 1,
+\]
+
+a head-on swap between the aircraft stepping from $u$ to $v$ and a storm voxel stepping from $v$ to $u$ requires simultaneously
+
+\[
+  o(t) = v \in \mathcal{O}_4(t)
+  \qquad\text{and}\qquad
+  o(t + 1) = u \in \mathcal{O}_4(t + 1).
+\]
+
+Condition~\eqref{eq:strict4d} explicitly enforces that both endpoints $u$ and $v$---together with every intermediate cardinal and face-adjacent voxel in the unit sub-cube---are simultaneously free on both slices:
+
+\[
+  u, v \notin \mathcal{O}_4(t)
+  \qquad\text{and}\qquad
+  u, v \notin \mathcal{O}_4(t + 1).
+\]
+
+Therefore, every head-on swap and diagonal corner-graze between consecutive ticks is strictly rejected.
+\end{proof}
+
+\subsection{Structural Complexity and Dynamic Update Cost}
+
+Table~\ref{tab:struct4d} compares structural requirements across the evaluated 4D planners. Unlike SIPP and AA-SIPP, SX-GoalRay4D requires zero interval construction and zero auxiliary temporal tables, enabling $O(1)$ dynamic radar or multi-aircraft reservation updates.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Structural comparison of 4D space-time planners over $N_4 = |V_{\mathrm{xyz}}| \cdot T$ cells ($S_{\mathrm{xyz}}=2, S_t=4$ for anisotropic SX-GoalRay4D).}
+  \label{tab:struct4d}
+  \small
+  \begin{tabularx}{\linewidth}{@{}lccccX@{}}
+    \toprule
+    \textbf{4D Planner} & \textbf{Precompute} & \textbf{Aux.\ Table} & \textbf{Any-Angle} & \textbf{Rays/Pop} & \textbf{Dynamic / Multi-Flight Update} \\
+    \midrule
+    $A^*$-4D (24-dir) & $O(1)$ & $0\text{ B}$ & No & $0$ & $O(1)$ direct cell write \\
+    SIPP (ICRA 2011) & $O(N_4)$ & Safe intervals & No & $0$ & Rebuild / patch intervals \\
+    AA-SIPP (ICAPS 2017) & $O(N_4)$ & Safe intervals & Yes & $O(\text{deg})$ & Rebuild / patch intervals \\
+    \textbf{SX-GoalRay4D} & $\mathbf{O(1)}$ & $\mathbf{0\text{ B}}$ & \textbf{Yes} & $\mathbf{1/32}$ & $\mathbf{O(1)}$ \textbf{direct cell write} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ==================== SECTION 3: METHODOLOGY ====================
+\section{Methodology}
+
+\subsection{Algorithmic Dissection}
+
+Algorithm~\ref{alg:goalray4d} details the complete search loop of SX-GoalRay4D (production C++17 code and reproduction notebooks are archived under Zenodo Concept DOI \texttt{10.5281/zenodo.24567149}). All evaluated planners share the identical pre-allocated flat 4-ary min-heap $Q$ (zero per-query heap allocations), $O(1)$ \texttt{uint32\_t} generation counters, sentinel-padded spatial slices, and the identical both-slice strict transition predicate~\eqref{eq:strict4d}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Algorithm 1: \textbf{SX-GoalRay4D} Search Loop (Anisotropic $2\times2\times2\times4$ Bitwise Gate, Fixed-Wing Kinematics, Zero Interval/ESDF Precomputation).}
+  \label{alg:goalray4d}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}rX@{}}
+    \toprule
+    \multicolumn{2}{@{}p{0.98\linewidth}@{}}{\textbf{Input:} Dynamic 4D grid $\mathcal{G}_4$, start $s=(x_s,y_s,z_s,0)$, destination $g=(x_g,y_g,z_g)$, masks $(m_s, m_t)=(1,3)$, reusable 4-ary heap $Q$, generation array $\mathrm{gen}$. \textbf{Output:} Collision-free 4D trajectory cost and waypoint chain, or $\infty$.} \\
+    \midrule
+    1: & Increment generation tag $c_g \leftarrow c_g + 1$; set $g[s]\leftarrow 0$, $\mathrm{gen}[s]\leftarrow c_g$, $\mathrm{parent}[s]\leftarrow s$. \\
+    2: & Reset $Q$ size to $0$; push $\langle \|g - s_{\mathrm{xyz}}\|_2, 0, s\rangle$. \\
+    3: & \textbf{while} $Q$ is not empty \textbf{do} \\
+    4: & \quad Pop min-$f$ state $\langle f_{\mathrm{pop}}, g_{\mathrm{pop}}, u\rangle$; \textbf{if} $g_{\mathrm{pop}} > g[u] + \epsilon$ \textbf{then continue}. \\
+    5: & \quad \textbf{if} $u_{\mathrm{xyz}} = g$ \textbf{then return} $g[u]$ and reconstructed 4D waypoint chain. \\
+    6: & \quad \textbf{if} $(u = s) \lor \bigl((((x_u \mid y_u \mid z_u)\;\&\;m_s)=0) \land ((t_u\;\&\;m_t)=0)\bigr)$ \textbf{then} \hfill \textit{// $1/32$ bitwise gate} \\
+    7: & \qquad $d_g \leftarrow \|g - u_{\mathrm{xyz}}\|_2$; $t_{\mathrm{arr}} \leftarrow t_u + \max(1, \lceil d_g\rceil)$. \\
+    8: & \qquad \textbf{if} $t_{\mathrm{arr}} < T$ \textbf{then} cast both-slice 4D ray $u \to (g, t_{\mathrm{arr}})$, tracking furthest free state $l$. \\
+    9: & \qquad\quad \textbf{if} ray reaches $(g, t_{\mathrm{arr}})$ clear \textbf{then} relax direct edge $(u, (g, t_{\mathrm{arr}}))$; push; \textbf{continue}. \\
+    10: & \qquad\quad \textbf{else if} $t_l - t_u \ge 4$ \textbf{and} $\|l_{\mathrm{xyz}} - u_{\mathrm{xyz}}\|_2 \ge 3$ \textbf{then} relax 25th macro-edge $(u, l)$ and push $l$. \\
+    11: & \quad \textbf{if} $t_u + 1 \ge T$ \textbf{then continue}. \\
+    12: & \quad \textbf{for} each fixed-wing offset $\delta_i \in \mathcal{D}_{\mathrm{fw}}$ ($i \in \{0,\dots,23\}$) \textbf{do} \hfill \textit{// 0 hover, 0 bounds checks} \\
+    13: & \qquad \textbf{if} $\neg\mathrm{StrictStep4D}(u_{\mathrm{xyz}}, \delta_i, t_u, t_u+1)$ \textbf{then continue}. \\
+    14: & \qquad $v \leftarrow (u_{\mathrm{xyz}} + \delta_i, t_u + 1)$; $g_{\mathrm{new}} \leftarrow g[u] + \|\delta_i\|_2$. \\
+    15: & \qquad \textbf{if} $\mathrm{gen}[v] \neq c_g \lor g_{\mathrm{new}} < g[v] - \epsilon$ \textbf{then} update $g[v], \mathrm{gen}[v], \mathrm{parent}[v]$ and push $v$. \\
+    16: & \textbf{return} $\infty$. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Experimental Controls, Independent Validator, and Weather Data Construction}
+
+Five strict experimental controls were enforced following multi-model peer review:
+
+\begin{itemize}
+  \item \textbf{Unbiased Route Selection:} Every origin--destination pair is filtered for strict obstruction (direct 4D flight intersects convective weather) and reachability exclusively via exact $A^*$-4D---never using SX-GoalRay4D---preventing selection bias.
+  \item \textbf{Independent Continuous 4D Validator:} To eliminate circular validation, every returned waypoint chain from all nine planners (including full path reconstruction for SIPP and AA-SIPP) is audited post-search by an independent validator that evaluates $8$ continuous double-precision sub-samples per tick along every segment and checks the rounded voxel against \emph{both} $\mathcal{O}_4(t)$ and $\mathcal{O}_4(t+1)$ (\texttt{IndCols}).
+  \item \textbf{Canonical SIPP and AA-SIPP Baselines:} Canonical SIPP~\cite{phillips2011} optimizes earliest arrival time using an admissible Chebyshev heuristic ($L_\infty$) and deduplicates strictly by earliest arrival per safe interval, while AA-SIPP~\cite{yakovlev2017} attempts direct both-slice 4D line-of-sight connections from each state's parent to successor intervals. Both interval build time and memory footprint are measured explicitly.
+  \item \textbf{Transparent Archival NOAA NEXRAD Construction:} Alongside a synthetic moving squall line with two narrow drifting gaps, we evaluate two real convective weather outbreaks retrieved from the Iowa Environmental Mesonet (IEM) archival CONUS \texttt{n0q} composite reflectivity mosaic: \textbf{NEXRAD \#1} (June 29, 2023 Midwest Derecho, 17:00--19:45 UTC, Illinois/Indiana) and \textbf{NEXRAD \#2} (May 6, 2024 Oklahoma/Texas Severe Convective Outbreak, 22:00--00:45 UTC). We explicitly note that \texttt{n0q} provides 2D composite reflectivity ($12$ real frames at $15$-minute cadence per event, conservatively max-pooled onto $96\times96$ spatial cells), which is linearly interpolated to $T=140$ ticks and extruded vertically into $14$ Flight Levels via a standard convective-top threshold ($\ge 40\text{ dBZ}$ at lower cruise levels rising by $2.5\text{ dBZ}$ per level above level $6$).
+  \item \textbf{Distributional Reporting:} Because obstructed flight queries exhibit skewed difficulty distributions, we report mean, median, and interquartile range (IQR, Q25--Q75) across all scenarios.
+\end{itemize}
+
+% ==================== SECTION 4: EMPIRICAL EVALUATION ====================
+\section{Empirical Evaluation}
+
+\subsection{Execution Environment and Main Three-Scenario Benchmarks}
+
+All primary benchmarks executed single-threaded on an Intel Xeon CPU @ 2.20\,GHz (Broadwell-EP, \texttt{g++ 13.3.0 -O3 -std=c++17}) over $96\times96\times14\times140$ ($21.5\text{M}$ cells) 4D airspace volumes. Table~\ref{tab:main4d} and Figure~\ref{fig:bench4d} summarize query latency, independent collision counts, and normalized spatial flight length across all three scenarios.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Unbiased 4D storm-avoidance benchmarks across $21.5\text{M}$-cell volumes ($A^*$-selected obstructed routes; independent 8-subsample both-slice validator yields \textbf{\texttt{IndCols} $= 0$} across all $1,800$ evaluated trajectories). SIPP precomputation ($25.2$--$36.4\text{ ms}$, $1.1$--$1.3\text{ MiB}$) is excluded from SIPP/AA-SIPP per-query times.}
+  \label{tab:main4d}
+  \setlength{\tabcolsep}{3.0pt}\scriptsize
+  \begin{tabular}{@{}lccccccc@{}}
+    \toprule
+    \textbf{Scenario \& Planner} & \textbf{Sol.} & \textbf{Mean} & \textbf{Median} & \textbf{IQR} & \textbf{Ind.} & \textbf{Len vs.} & \textbf{Med.\ vs.} \\
+    & & \textbf{(ms/q)} & \textbf{(ms/q)} & \textbf{(Q25--Q75)} & \textbf{Cols} & \textbf{$A^*$-4D} & \textbf{SIPP (AA)} \\
+    \midrule
+    \multicolumn{8}{@{}l}{\textbf{1) Moving Squall Line + 2 Narrow Gaps (100 routes; SIPP build: 36.4 ms, 159.6k intervals)}} \\
+    $A^*$-4D (24-dir strict) & 100 & 96.92 & 62.55 & 37.95--127.51 & 0 & 1.0000 & $0.09\times$ \\
+    SIPP (ICRA 2011 canonical) & 100 & \textbf{7.38} & 5.74 & 3.60--8.34 & 0 & 1.3179 & $1.00\times$ \\
+    AA-SIPP (ICAPS 2017) & 100 & 33.97 & 23.73 & 15.97--37.82 & 0 & 1.2767 & $0.24\times$ \\
+    \textbf{SX-GoalRay4D ($2{\times}2{\times}2{\times}4$)} & 100 & 10.78 & \textbf{4.01} & 1.15--12.81 & \textbf{0} & \textbf{0.9597} & \textbf{1.43$\times$} (5.92$\times$) \\
+    \midrule
+    \multicolumn{8}{@{}l}{\textbf{2) Real NEXRAD \#1: Midwest Derecho 2023-06-29 (50 routes; SIPP build: 25.5 ms, 184k ivs)}} \\
+    $A^*$-4D (24-dir strict) & 50 & 133.06 & 116.96 & 65.73--164.06 & 0 & 1.0000 & $0.08\times$ \\
+    SIPP (ICRA 2011 canonical) & 50 & \textbf{12.94} & 8.87 & 5.26--19.02 & 0 & 1.2871 & $1.00\times$ \\
+    AA-SIPP (ICAPS 2017) & 50 & 45.74 & 34.70 & 23.87--55.64 & 0 & 1.2575 & $0.26\times$ \\
+    \textbf{SX-GoalRay4D ($2{\times}2{\times}2{\times}4$)} & 50 & 33.56 & \textbf{2.64} & 0.27--48.77 & \textbf{0} & \textbf{0.9532} & \textbf{3.36$\times$} (13.14$\times$) \\
+    \midrule
+    \multicolumn{8}{@{}l}{\textbf{3) Real NEXRAD \#2: OK/TX Outbreak 2024-05-06 (50 routes; SIPP build: 25.2 ms, 141k ivs)}} \\
+    $A^*$-4D (24-dir strict) & 50 & 95.48 & 67.96 & 26.28--119.91 & 0 & 1.0000 & $0.08\times$ \\
+    SIPP (ICRA 2011 canonical) & 50 & 8.33 & 5.62 & 4.15--8.64 & 0 & 1.3209 & $1.00\times$ \\
+    AA-SIPP (ICAPS 2017) & 50 & 27.04 & 20.49 & 14.36--32.44 & 0 & 1.2879 & $0.27\times$ \\
+    \textbf{SX-GoalRay4D ($2{\times}2{\times}2{\times}4$)} & 50 & \textbf{1.30} & \textbf{0.82} & 0.23--1.41 & \textbf{0} & \textbf{0.9542} & \textbf{6.85$\times$} (24.99$\times$) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{fig2_aviation_4d_benchmarks.pdf}
+  \caption{(a) Median 4D query latency across all three scenarios (\texttt{IndCols} $=0$); (b) 3-scenario Pareto frontier plotting median latency against normalized spatial flight length. SX-GoalRay4D ($2\times2\times2\times4$) dominates AA-SIPP and $A^*$-4D on both axes while achieving $25.9\%$--$27.8\%$ shorter flight distances than canonical SIPP.}
+  \label{fig:bench4d}
+\end{figure}
+
+Three clear operational findings emerge:
+
+\begin{itemize}
+  \item \textbf{Dominance Over Any-Angle SIPP (AA-SIPP):} Against the canonical any-angle dynamic rival, SX-GoalRay4D ($2\times2\times2\times4$) wins on 3/3 scenarios in mean latency ($1.36\times$--$20.8\times$), median latency ($5.92\times$--$25.0\times$), and flight distance ($24.2\%$--$25.9\%$ shorter), while requiring zero interval precomputation.
+  \item \textbf{Pareto Trade-Off vs.\ Canonical SIPP:} On typical (median) queries, SX-GoalRay4D ($2\times2\times2\times4$) is $1.43\times$--$6.85\times$ faster than SIPP across all three scenarios and reduces flight distance by $25.9\%$--$27.8\%$ (canonical SIPP optimizes $L_\infty$ arrival time and introduces substantial spatial zigzagging, $\mathrm{Len} = 1.287$--$1.321$). On the heavily occluded upper-quartile tail of \emph{Squall Line} and \emph{Derecho}, SIPP achieves lower mean latency ($7.38$ vs.\ $10.78\text{ ms}$ and $12.94$ vs.\ $33.56\text{ ms}$) at the expense of precomputing $160\text{k}$--$184\text{k}$ safe intervals and flying $\sim 30\%$ longer detours; on \emph{OK/TX Outbreak}, SX-GoalRay4D beats SIPP by $6.41\times$ even in mean latency ($1.30$ vs.\ $8.33\text{ ms}$).
+  \item \textbf{Zero Independent Collisions:} Every single one of the $1,800$ trajectories returned across all nine planners passed the independent 8-subsample both-slice validator with \texttt{IndCols} $= 0$.
+\end{itemize}
+
+\subsection{Six-Gate 4D Ablation and Discovery of the Anisotropic Optimum}
+
+Table~\ref{tab:ablation4d} and Figure~\ref{fig:ucurve4d}(a) evaluate six sub-lattice gates spanning $1/1$ to $1/256$ density across all three scenarios. Across every scenario, mean latency forms a clean convex U-curve whose global minimum occurs at the anisotropic bitwise gate \textbf{$2\times2\times2\times4$ ($1/32$)}, outperforming both isotropic $2^4$ ($1/16$) and non-power-of-two $3^4$ ($1/81$) as well as coarse $4^4$ ($1/256$).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Six-gate 4D sub-lattice ablation across all three scenarios (mean latency in ms/q, \texttt{IndCols} $=0$ in all rows). Anisotropic bitwise $2\times2\times2\times4$ ($1/32$) achieves the global minimum on 3/3 scenarios.}
+  \label{tab:ablation4d}
+  \setlength{\tabcolsep}{5pt}\footnotesize
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    \textbf{4D Sub-Lattice Gate} & \textbf{Ray Density} & \textbf{Squall Line} & \textbf{NEXRAD \#1} & \textbf{NEXRAD \#2} \\
+    \textbf{($S_x \times S_y \times S_z \times S_t$)} & & \textbf{(ms/q)} & \textbf{Derecho (ms/q)} & \textbf{OK/TX (ms/q)} \\
+    \midrule
+    $1\times1\times1\times1$ (ungated) & $1/1$ (100\%) & 24.53 & 89.23 & 1.77 \\
+    $2\times2\times2\times2$ (isotropic) & $1/16$ (6.25\%) & 12.46 & 36.13 & 1.48 \\
+    \textbf{$2\times2\times2\times4$ (anisotropic)} & \textbf{$1/32$ (3.13\%)} & \textbf{10.78} & \textbf{33.56} & \textbf{1.30} \\
+    $2\times2\times4\times4$ (anisotropic) & $1/64$ (1.56\%) & 12.14 & 34.54 & 1.63 \\
+    $3\times3\times3\times3$ (isotropic) & $1/81$ (1.23\%) & 13.71 & 37.21 & 1.92 \\
+    $4\times4\times4\times4$ (coarse) & $1/256$ (0.39\%) & 22.94 & 40.24 & 4.49 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{fig3_4d_ucurve_and_deconfliction.pdf}
+  \caption{(a) Six-gate convex U-curve across all three scenarios, confirming the global latency minimum at anisotropic $2\times2\times2\times4$ ($1/32$); (b) prioritized multi-aircraft deconfliction ($50$ flights), where SX-GoalRay4D outperforms both $A^*$-4D and SIPP on 3/3 scenarios by eliminating per-flight interval table rebuilds.}
+  \label{fig:ucurve4d}
+\end{figure}
+
+\subsection{Prioritized Multi-Aircraft Deconfliction and CPU vs.\ GPU Evaluation}
+
+In operational ATM, rerouted flights cannot crowd into the same storm gap simultaneously. Table~\ref{tab:deconfliction} evaluates prioritized multi-aircraft deconfliction over $50$ flights per scenario: after each flight is planned, a 4D separation buffer ($\pm 1$ voxel in space and time) is written directly into $\mathcal{O}_4$ for all subsequent aircraft. Because SIPP must rebuild safe intervals whenever dynamic occupancy changes, SX-GoalRay4D outperforms SIPP on \textbf{3/3 scenarios} ($1.28\times$--$10.92\times$) and $A^*$-4D by $4.11\times$--$21.42\times$ with \texttt{IndCols} $= 0$ across every solved flight.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Prioritized multi-aircraft deconfliction ($50$ sequential flights reserving pairwise 4D separation tubes alongside moving storms; mean ms per solved flight).}
+  \label{tab:deconfliction}
+  \setlength{\tabcolsep}{2.8pt}\scriptsize
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    \textbf{Scenario} & \textbf{$A^*$-4D} & \textbf{SIPP (rebuild)} & \textbf{SX-GoalRay4D} & \textbf{IndCols} & \textbf{vs.\ SIPP} & \textbf{vs.\ $A^*$-4D} \\
+    & \textbf{(ms/sol)} & \textbf{(ms/sol)} & \textbf{(ms/sol)} & \textbf{(GR)} & & \\
+    \midrule
+    1) Squall Line (48--49/50) & 88.35 & 40.04 & \textbf{21.47} & 0 & \textbf{1.86$\times$} & \textbf{4.11$\times$} \\
+    2) NEXRAD \#1 Derecho (43--44/50) & 180.47 & 49.01 & \textbf{38.22} & 0 & \textbf{1.28$\times$} & \textbf{4.72$\times$} \\
+    3) NEXRAD \#2 OK/TX (41--42/50) & 78.27 & 39.90 & \textbf{3.65} & 0 & \textbf{10.92$\times$} & \textbf{21.42$\times$} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Finally, to test hardware portability and whether GPU acceleration is necessary for regional storm-sector replanning, we implemented a CUDA batch kernel solving $100$ simultaneous obstructed flights on the \emph{Squall Line} volume using an NVIDIA Tesla T4 GPU ($40$ SMs, $14.9\text{ GiB}$ VRAM) with fixed-capacity per-flight hash tables ($262,144$ slots). SX-GoalRay4D preserved the same algorithmic speedup over $A^*$-4D on both architectures (\textbf{$5.56\times$} on CPU: $834.8\text{ ms}$ vs.\ $4,641.8\text{ ms}$; \textbf{$4.45\times$} on GPU: $4,173.9\text{ ms}$ vs.\ $18,567.7\text{ ms}$, with $0$ collisions verified on CPU). Critically, a single CPU core outperformed the Tesla T4 by $5.0\times$ on a $100$-flight batch due to SM under-occupancy and warp divergence during irregular ray casts---a favorable operational finding for certified airborne avionics (DO-178C) and ATM servers that rely on deterministic CPUs rather than GPUs.
+
+\subsection{Storm Morphology Regimes and Predictive Occlusion Law}
+
+To quantify exactly when sparse 4D sub-lattice gating achieves its maximum versus minimum speedup, we measured two geometric descriptors along the straight origin--destination 4D line of sight for all $n = 200$ evaluated routes: the blocked storm fraction (\texttt{storm\_frac}) and the number of discrete convective layers crossed. Across all $200$ routes, \texttt{storm\_frac} strongly and negatively correlates with speedup over AA-SIPP:
+
+\[
+  \rho_{\mathrm{Spearman}} = -0.728 \qquad (p = 2.51 \times 10^{-34}),
+\]
+
+holding consistently within every individual scenario: \emph{Midwest Derecho} ($\rho = -0.807$, $p = 1.49 \times 10^{-12}$), \emph{Moving Squall Line} ($\rho = -0.518$, $p = 3.31 \times 10^{-8}$), and \emph{OK/TX Outbreak} ($\rho = -0.435$, $p = 1.59 \times 10^{-3}$). Layer count exhibits a secondary negative correlation ($\rho = -0.221$, $p = 1.63 \times 10^{-3}$). Table~\ref{tab:spearman} breaks down median performance by occlusion regime.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Per-route occlusion-regime breakdown ($n = 200$ routes, SX-GoalRay4D $2\times2\times2\times4$ median latency and median per-route speedup over SIPP and AA-SIPP).}
+  \label{tab:spearman}
+  \setlength{\tabcolsep}{4pt}\scriptsize
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    \textbf{Scenario \& Regime} & \textbf{Med.\ \texttt{storm\_frac}} & \textbf{GR (ms)} & \textbf{SIPP (ms)} & \textbf{AA-SIPP (ms)} & \textbf{vs.\ SIPP} & \textbf{vs.\ AA-SIPP} \\
+    \midrule
+    \multicolumn{7}{@{}l}{\textbf{NEXRAD \#1: Midwest Derecho ($n=50$; Spearman $\rho = -0.807$, $p = 1.49 \times 10^{-12}$)}} \\
+    0--1 storm layer & 0.13 & \textbf{1.15} & 10.75 & 36.69 & \textbf{9.48$\times$} & \textbf{26.91$\times$} \\
+    2 storm layers & 0.20 & 31.31 & 11.29 & 30.30 & 0.42$\times$ & 1.56$\times$ \\
+    3+ storm layers & 0.26 & 10.00 & 10.05 & 44.89 & 0.74$\times$ & 2.79$\times$ \\
+    \midrule
+    \multicolumn{7}{@{}l}{\textbf{Moving Squall Line ($n=100$; Spearman $\rho = -0.518$, $p = 3.31 \times 10^{-8}$)}} \\
+    0--1 storm layer & 0.16 & \textbf{4.02} & 4.89 & 20.38 & 0.98$\times$ & \textbf{6.58$\times$} \\
+    2 storm layers & 0.15 & 4.64 & 4.31 & 18.16 & 0.58$\times$ & 3.13$\times$ \\
+    \midrule
+    \multicolumn{7}{@{}l}{\textbf{NEXRAD \#2: OK/TX Severe Outbreak ($n=50$; Spearman $\rho = -0.435$, $p = 1.59 \times 10^{-3}$)}} \\
+    0--1 storm layer & 0.05 & \textbf{0.75} & 5.39 & 18.21 & \textbf{6.55$\times$} & \textbf{21.57$\times$} \\
+    2 storm layers & 0.07 & \textbf{1.61} & 4.47 & 19.59 & \textbf{6.40$\times$} & \textbf{22.87$\times$} \\
+    3+ storm layers & 0.11 & \textbf{1.11} & 5.94 & 8.43 & \textbf{3.87$\times$} & \textbf{6.41$\times$} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+This relationship yields a practical $O(L)$ pre-search operational rule: evaluating \texttt{storm\_frac} along the initial direct ray (requiring microseconds) predicts whether a flight lies in the cellular/open-corridor regime ($\texttt{storm\_frac} \le 0.15$, where SX-GoalRay4D resolves in $\sim 1\text{ ms}$ at $6\times$--$27\times$ over SIPP and AA-SIPP) or in a dense multi-wall occlusion regime ($\texttt{storm\_frac} \ge 0.20$), where local 24-direction traversal dominates.
+
+% ==================== SECTION 5: CONCLUSION & FUTURE WORK ====================
+\section{Conclusion and Future Work}
+
+We have presented \textbf{SX-GoalRay4D}, extending sparse bitwise sub-lattice gating to four-dimensional fixed-wing storm-avoidance routing in civil aviation. Evaluated on unbiased obstructed routes across a moving squall line and two real archival NOAA NEXRAD convective outbreaks under an independent continuous 4D collision validator (\texttt{IndCols} $= 0$ across $1,800$ trajectories), the anisotropic bitwise gate \textbf{$2\times2\times2\times4$ ($1/32$)} achieves the global latency minimum on 3/3 scenarios. It dominates Any-Angle SIPP across all scenarios in latency and path length, delivers $1.43\times$--$6.85\times$ faster median latency and $25.9\%$--$27.8\%$ shorter flight distances than canonical SIPP with zero interval precomputation, and wins 3/3 scenarios in prioritized multi-aircraft deconfliction ($1.28\times$--$10.92\times$ over SIPP).
+
+\textbf{Technical Implications:}
+
+\begin{enumerate}
+  \item \textbf{Immediate $O(1)$ Ingestion of Live Radar and Onboard LiDAR Hazards:} Because SX-GoalRay4D maintains zero safe-interval tables and zero 4D distance fields, newly detected convective cells, icing bands, or forward-looking airborne Doppler/Rayleigh LiDAR clear-air turbulence detections ($5$--$17.5\text{ km}$ lookahead~\cite{jaxa_lidar,vrancken2016}) can be written in $O(1)$ and replanned in milliseconds.
+  \item \textbf{Single-Core Deterministic Avionics Viability:} Resolving $100$ obstructed flights in under one second on a single Xeon CPU thread---outperforming a Tesla T4 GPU by $5\times$ on regional sector batches---demonstrates that real-time 4D storm avoidance does not require specialized GPU hardware.
+  \item \textbf{Fuel-Efficient Any-Angle Detours:} Avoiding the $\sim 30\%$ spatial zigzag penalty of time-optimal discrete SIPP directly reduces detour distance and fuel burn around convective weather systems.
+\end{enumerate}
+
+\textbf{Future Work:} Future validation will incorporate native 3D volumetric weather radar datasets (such as NOAA Multi-Radar Multi-Sensor, MRMS) to replace 2D composite extrusion, introduce bank-angle and minimum turn-radius kinematic primitives with en-route wind fields, and profile cache scaling on embedded ARM avionics processors.
+
+\begin{thebibliography}{10}
+\small
+\bibitem{hart1968} P.~E. Hart, N.~J. Nilsson, and B.~Raphael, ``A Formal Basis for the Heuristic Determination of Minimum Cost Paths,'' \emph{IEEE Trans.\ Syst.\ Sci.\ Cybern.}, vol.~4, no.~2, pp.~100--107, 1968.
+\bibitem{nash2010} A.~Nash, S.~Koenig, and C.~Tovey, ``Lazy Theta*: Any-Angle Path Planning and Path Length Analysis in 3D,'' in \emph{Proc.\ AAAI}, 2010, pp.~147--154.
+\bibitem{phillips2011} M.~Phillips and M.~Likhachev, ``SIPP: Safe Interval Path Planning for Dynamic Environments,'' in \emph{Proc.\ IEEE ICRA}, 2011, pp.~5628--5635.
+\bibitem{yakovlev2017} K.~Yakovlev and A.~Andreychuk, ``Any-Angle Pathfinding for Multiple Agents Based on SIPP Algorithm,'' in \emph{Proc.\ ICAPS}, 2017, pp.~586--593.
+\bibitem{vrancken2016} P.~Vrancken et~al., ``Airborne Forward-Pointing UV Rayleigh Lidar for Remote Clear Air Turbulence Detection: System Design and Performance,'' \emph{Applied Optics}, vol.~55, no.~32, pp.~9314--9328, 2016.
+\bibitem{jaxa_lidar} H.~Inokuchi, T.~Akiyama, and K.~Sasaki, ``Flight Demonstration of a Long Range Onboard Doppler Lidar,'' \emph{JAXA SafeAvio Project}, 2018. \url{https://www.aero.jaxa.jp/eng/research/star/safeavio/}
+\bibitem{faa_swap} Federal Aviation Administration, ``Order JO 7210.3: Severe Weather Avoidance Plan (SWAP),'' Chapter~18, Section~16. \url{https://www.faa.gov/air_traffic/publications/atpubs/foa_html/chap18_section_16.html}
+\bibitem{nas_tbo} Federal Aviation Administration, ``Air Traffic By The Numbers,'' 2025. \url{https://www.faa.gov/air_traffic/by_the_numbers}
+\bibitem{pirolo2026_3d} A.~S. Pirolo, ``SX-GoalRay3D: Sparse Lattice-Gated Ray-Jumping and ESDF Sphere-Tracing for Real-Time 3D Any-Angle Voxel Pathfinding,'' Zenodo, 2026. \url{https://doi.org/10.5281/zenodo.24546288}
+\end{thebibliography}
+
+\vspace{1.4em}
+{\color{rulegray}\rule{\linewidth}{0.6pt}}
+\vspace{0.5em}
+
+{\footnotesize\color{slate}\noindent\textbf{Licensing Notice:} Manuscript text is licensed under CC BY-NC-ND 4.0. All accompanying C++17 benchmark source code and notebooks archived in the Zenodo repository (\url{https://doi.org/10.5281/zenodo.24567149}) are licensed under the PolyForm Noncommercial License 1.0.0 (\url{https://polyformproject.org/licenses/noncommercial/1.0.0}); commercial licensing inquiries: \texttt{lctrnc1@gmail.com}.}
+
+\end{document}
